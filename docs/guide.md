@@ -72,6 +72,8 @@ built-in lists: Activated, Auto Activated, Deactivated and Temporarily Activated
 
 *Library Health* in the sidebar lists what needs a look; its number counts the problems.
 
+![Library Health: two duplicates and a missing file](screenshots/library-health.png)
+
 - **Duplicates**: the same font (same PostScript name) in more than one file. One copy stays:
   the highest version, then OpenType over TrueType, then the copy that is on, then the one in a
   Kernship library folder. Click another copy to keep it instead. **Clean Up** (one font) or

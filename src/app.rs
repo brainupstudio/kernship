@@ -391,7 +391,7 @@ impl KernshipApp {
                 Ok("search") => {
                     app.search_pop = true;
                     app.focus_search = true;
-                    app.search = "acme".into();
+                    app.search = "abhaya".into();
                     app.quick.starred = false;
                     app.props_filter.weight[2] = true;
                 }
