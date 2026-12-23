@@ -58,6 +58,7 @@ activated fonts off when Kernship quits.
   them. The library's menu (right-click in the sidebar) has *New Set…*, *Rename* and more.
 - **Tag**: a label across libraries (*File › New Tag*, ⇧⌘N). **Star** a font to find it in
   *Starred*.
+- **Sorting**: a library's menu has *Sort Sets by Name*, a tag's menu *Sort Tags by Name*.
 - **Recents** lists the fonts added in the last month, by Today, Yesterday, This Week and This Month.
 
 ## Smart filters
@@ -88,6 +89,29 @@ built-in lists: Activated, Auto Activated, Deactivated and Temporarily Activated
 The search field (⌘F) matches names. When it has focus a panel opens under it with filters
 measured from the font files: classification, weight, width, x-height, contrast, old-style or
 lining figures, colour glyphs and the languages a font supports. Pin the panel to keep it open.
+
+The **Style** row adds slant (Upright, Italic), file format (OTF, TTF, Collection), how many styles
+the family has (1, 2–4, 5–9, 10+) and **OpenType Features**: a menu of features (Small Caps,
+Ligatures, Discretionary Ligatures, Swashes, Stylistic Sets, Tabular Figures, Old-Style Figures,
+Fractions, Slashed Zero, Case-Sensitive Forms); the fonts left have every feature ticked.
+
+Over the font list (not in a field), type the first letters of a family to jump to it.
+
+## Import
+
+- **ZIP files** dropped on the window or chosen in *Import Fonts…* are unpacked into a folder of
+  the library, and their fonts come in.
+- **File › Import Font Book Collections** turns the collections you made in Apple's Font Book into
+  Kernship tags of the same name, with the fonts Kernship knows. A tag that already has the name
+  gets the fonts added. Font Book is not changed.
+
+## AI assistants
+
+**Settings › General › AI Assistants › Let AI assistants read Kernship** lets an assistant such as
+Claude search your fonts and the Google Fonts catalog, read a font's details, list libraries, sets
+and tags, and see Library Health. It reads only: nothing is switched on, changed or deleted.
+Add Kernship to the assistant's MCP servers with the line shown there (command: Kernship's
+program, argument `mcp`).
 
 ## Google Fonts
 
@@ -146,5 +170,6 @@ you log in.
 | Show or hide the sidebar | ⌃⌘S |
 | Show or hide the Info pane | ⌘I |
 | Dark / light appearance | ⌘D |
+| Back / Forward | ⌘[ / ⌘] |
 | Keep the window on top | ⌃⌘T |
 | Close the window | ⌘W |

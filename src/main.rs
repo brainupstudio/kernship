@@ -2,10 +2,12 @@ mod activate;
 mod app;
 mod brand;
 mod design_apps;
+mod fontbook;
 mod google;
 mod health;
 mod icons;
 mod macos;
+mod mcp;
 mod menubar;
 mod model;
 mod props;
@@ -29,6 +31,13 @@ use std::path::PathBuf;
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // `kernship mcp`: no window; an AI assistant reads the fonts through MCP on stdin and stdout
+    if args.get(1).is_some_and(|a| a == "mcp") {
+        if let Err(e) = mcp::serve_stdio(mcp::Data::Folder(store::data_dir())) {
+            eprintln!("kernship mcp: {e}");
+        }
+        return Ok(());
+    }
     let mut screenshot: Option<PathBuf> = None;
     let mut i = 1;
     while i < args.len() {

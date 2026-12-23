@@ -173,6 +173,7 @@ fn general(app: &mut KernshipApp, ui: &mut Ui) {
     note(ui, &format!("{} families, {} styles.", crate::ui_main::thousands(app.catalog.len()), crate::ui_main::thousands(app.all.iter().filter(|f| f.is_google() && !f.icon_font).count())));
     ui.add_space(14.0);
     updates(app, ui);
+    assistants(app, ui);
 }
 
 /// Updates: this version, what the last check found, and whether to check at start.
@@ -241,6 +242,34 @@ fn updates(app: &mut KernshipApp, ui: &mut Ui) {
         ui.add_space(28.0);
         note(ui, "A new version downloads on its own; Kernship then offers to restart, or installs it when you quit.");
     });
+}
+
+/// AI Assistants: whether `kernship mcp` may read the fonts, and how to connect one.
+fn assistants(app: &mut KernshipApp, ui: &mut Ui) {
+    heading(ui, "AI Assistants");
+    mac_check(ui, &mut app.st.prefs.mcp_enabled, "Let AI assistants read Kernship");
+    ui.horizontal(|ui| {
+        ui.add_space(28.0);
+        note(ui, "An assistant such as Claude can search your fonts, read their details, sets and tags, and see Library Health. It reads only: nothing is switched on, changed or deleted.");
+    });
+    if app.st.prefs.mcp_enabled {
+        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "/Applications/Kernship.app/Contents/MacOS/Kernship".into());
+        let config = format!("\"kernship\": {{ \"command\": \"{exe}\", \"args\": [\"mcp\"] }}");
+        ui.horizontal(|ui| {
+            ui.add_space(28.0);
+            note(ui, "Add Kernship to the assistant's MCP servers (for Claude Desktop, in claude_desktop_config.json):");
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(28.0);
+            ui.add(egui::Label::new(RichText::new(&config).monospace().size(11.5).color(pal().ink)).wrap());
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(28.0);
+            if button(ui, "Copy", Btn::Plain) {
+                ui.ctx().copy_text(config.clone());
+            }
+        });
+    }
 }
 
 fn sidebar(app: &mut KernshipApp, ui: &mut Ui) {

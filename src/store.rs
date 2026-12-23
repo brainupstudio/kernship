@@ -111,6 +111,8 @@ pub struct Prefs {
     /// Unix seconds of the last successful check (0: never).
     pub update_checked: i64,
     pub update_latest: Option<String>,
+    /// "Let AI assistants read Kernship": `kernship mcp` answers only when this is on.
+    pub mcp_enabled: bool,
 }
 
 impl Default for Prefs {
@@ -144,6 +146,7 @@ impl Default for Prefs {
             update_check: true,
             update_checked: 0,
             update_latest: None,
+            mcp_enabled: false,
         }
     }
 }

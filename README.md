@@ -23,8 +23,11 @@ turns any font into web fonts with a ready `@font-face` stylesheet.
 - **Google Fonts.** The full catalog (about 1,900 families, 8,000 styles) is browsable before
   anything is downloaded. A style downloads when you activate or convert it.
 - **Search with filters.** Under the search field: classification, weight, width, x-height,
-  contrast, old-style figures, colour glyphs and language support, measured from the fonts
-  themselves.
+  contrast, old-style figures, colour glyphs, language support, slant, file format, styles in the
+  family and OpenType features (small caps, ligatures, swashes, stylistic sets, tabular figures,
+  fractions…), measured from the fonts themselves.
+- **AI assistants.** With the setting on, an assistant such as Claude can search your fonts and
+  read their details, sets, tags and Library Health through MCP (`Kernship mcp`), read only.
 - **Convert for Web.** WOFF2, WOFF, TTF/OTF and EOT, subsetting by script or by your own
   characters, `font-display`, `local()` sources, base64 embedding, a demo page and a ZIP.
 - **Icon fonts.** Icon sets shown as icons with their names: copy, save or drag any icon out as SVG.
@@ -71,7 +74,8 @@ Kernship has no account and no analytics. It connects to the internet only for:
 - the Google Fonts catalog and the styles you download, from Google;
 - the free icon sets you choose to download.
 
-Your fonts, libraries and settings stay on your Mac.
+Your fonts, libraries and settings stay on your Mac. The AI assistant connection, when you turn it
+on, runs on your Mac and answers only the assistant that started it.
 
 ## Where things are
 

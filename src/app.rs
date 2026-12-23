@@ -91,11 +91,39 @@ pub struct PropFilter {
     pub contrast: [bool; 3],
     /// Index into props::LANGUAGES.
     pub language: Option<usize>,
+    /// Upright, Italic
+    pub slant: [bool; 2],
+    /// OpenType (.otf), TrueType (.ttf), Collection (.ttc, .otc)
+    pub format: [bool; 3],
+    /// Styles in the family: 1, 2–4, 5–9, 10 or more
+    pub styles: [bool; 4],
+    /// Every OpenType feature asked for (bits of props::FEATURES) must be there.
+    pub features: u32,
 }
 
 impl PropFilter {
     pub fn needs_measuring(&self) -> bool {
-        self.xheight.iter().any(|b| *b) || self.figures.iter().any(|b| *b) || self.contrast.iter().any(|b| *b)
+        self.xheight.iter().any(|b| *b) || self.figures.iter().any(|b| *b) || self.contrast.iter().any(|b| *b) || self.features != 0
+    }
+
+    /// A filter that needs the measured (or catalog) properties of the font.
+    fn needs_props(&self) -> bool {
+        self.needs_measuring() || self.weight.iter().any(|b| *b) || self.width.iter().any(|b| *b) || self.language.is_some()
+    }
+}
+
+/// Format column of the Style filters: 0 OpenType, 1 TrueType, 2 collection; None otherwise.
+fn format_index(f: &FontFace) -> Option<usize> {
+    let ext = match &f.path {
+        Some(p) => p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default(),
+        None if f.is_google() => "ttf".into(),
+        None => String::new(),
+    };
+    match ext.as_str() {
+        "otf" => Some(0),
+        "ttf" => Some(1),
+        "ttc" | "otc" => Some(2),
+        _ => None,
     }
 }
 
@@ -148,6 +176,11 @@ pub struct KernshipApp {
     pub loaded: Arc<Mutex<Loaded>>,
 
     pub nav: Nav,
+    /// Where Back and Forward go (⌘[ and ⌘]).
+    pub nav_back: Vec<Nav>,
+    pub nav_forward: Vec<Nav>,
+    /// Letters typed over the font list, to jump to a family ("type to jump").
+    pub jump: (String, f64),
     pub search: String,
     pub search_by: SearchBy,
     pub category_filter: HashSet<Category>,
@@ -234,6 +267,9 @@ impl KernshipApp {
             loading_catalog: true,
             loaded: Arc::new(Mutex::new(Loaded::default())),
             nav: Nav::GoogleFonts,
+            nav_back: Vec::new(),
+            nav_forward: Vec::new(),
+            jump: (String::new(), 0.0),
             search: String::new(),
             search_by: SearchBy::All,
             category_filter: HashSet::new(),
@@ -878,14 +914,32 @@ impl KernshipApp {
     }
 
     /// Colour, Duplicate and the Properties row; `props` is the measured table (locked once).
-    fn matches_props(&self, f: &FontFace, props: &HashMap<String, crate::props::FontProps>, dups: &HashSet<String>) -> bool {
+    fn matches_props(&self, f: &FontFace, props: &HashMap<String, crate::props::FontProps>, dups: &HashSet<String>, sizes: &HashMap<String, usize>) -> bool {
         let q = self.quick;
         let pf = self.props_filter;
         if q.duplicate && !dups.contains(&f.full_name.to_lowercase()) {
             return false;
         }
-        let none = PropFilter::default();
-        if !q.color && pf == none {
+        let any = |sel: &[bool]| sel.iter().any(|b| *b);
+        if any(&pf.slant) && !pf.slant[f.italic as usize] {
+            return false;
+        }
+        if any(&pf.format) && !format_index(f).is_some_and(|i| pf.format[i]) {
+            return false;
+        }
+        if any(&pf.styles) {
+            let n = sizes.get(&f.family).copied().unwrap_or(1);
+            let b = match n {
+                0 | 1 => 0,
+                2..=4 => 1,
+                5..=9 => 2,
+                _ => 3,
+            };
+            if !pf.styles[b] {
+                return false;
+            }
+        }
+        if !q.color && !pf.needs_props() {
             return true;
         }
         let p = match props.get(&f.id) {
@@ -910,7 +964,7 @@ impl KernshipApp {
             let xh = if p.xheight <= 0.4 { 0 } else if p.xheight < 0.6 { 1 } else { 2 };
             let fig = if p.oldstyle <= 0.9 { 0 } else { 1 };
             let ct = if p.contrast > 0.55 { 0 } else if p.contrast > 0.25 { 1 } else { 2 };
-            if !pick(&pf.xheight, xh) || !pick(&pf.figures, fig) || !pick(&pf.contrast, ct) {
+            if !pick(&pf.xheight, xh) || !pick(&pf.figures, fig) || !pick(&pf.contrast, ct) || p.features & pf.features != pf.features {
                 return false;
             }
         }
@@ -951,7 +1005,7 @@ impl KernshipApp {
         let todo: Vec<(String, PathBuf, u32)> = self
             .all
             .iter()
-            .filter(|f| !have.contains_key(&f.id))
+            .filter(|f| !have.get(&f.id).is_some_and(|p| p.v >= crate::props::VERSION))
             .filter_map(|f| {
                 let p = f.path.clone().or_else(|| {
                     let c = cache.join(google::file_name(&f.family, f.gf_variant.as_deref().unwrap_or("400")));
@@ -997,10 +1051,20 @@ impl KernshipApp {
         } else {
             HashSet::new()
         };
+        // Styles per family, for the "styles in the family" filter.
+        let sizes: HashMap<String, usize> = if self.props_filter.styles.iter().any(|b| *b) {
+            let mut m: HashMap<String, usize> = HashMap::new();
+            for f in self.all.iter().filter(|f| !f.icon_font) {
+                *m.entry(f.family.clone()).or_default() += 1;
+            }
+            m
+        } else {
+            HashMap::new()
+        };
         let props_arc = self.props.clone();
         let props = props_arc.lock();
         for (i, f) in self.all.iter().enumerate() {
-            if self.matches_nav(f) && self.matches_search(f, &q) && self.matches_filters(f) && self.matches_props(f, &props, &dups) {
+            if self.matches_nav(f) && self.matches_search(f, &q) && self.matches_filters(f) && self.matches_props(f, &props, &dups, &sizes) {
                 let key = f.family.clone();
                 if !fam.contains_key(&key) {
                     order.push(key.clone());
@@ -1054,7 +1118,32 @@ impl KernshipApp {
 
     pub fn set_nav(&mut self, nav: Nav) {
         if self.nav != nav {
-            self.nav = nav;
+            let from = std::mem::replace(&mut self.nav, nav);
+            self.nav_back.push(from);
+            if self.nav_back.len() > 50 {
+                self.nav_back.remove(0);
+            }
+            self.nav_forward.clear();
+            self.selected.clear();
+            self.dirty = true;
+        }
+    }
+
+    /// Back to the source shown before (⌘[).
+    pub fn go_back(&mut self) {
+        if let Some(n) = self.nav_back.pop() {
+            let from = std::mem::replace(&mut self.nav, n);
+            self.nav_forward.push(from);
+            self.selected.clear();
+            self.dirty = true;
+        }
+    }
+
+    /// Forward again after Back (⌘]).
+    pub fn go_forward(&mut self) {
+        if let Some(n) = self.nav_forward.pop() {
+            let from = std::mem::replace(&mut self.nav, n);
+            self.nav_back.push(from);
             self.selected.clear();
             self.dirty = true;
         }
@@ -1374,6 +1463,16 @@ impl KernshipApp {
             // (file, folder it came from when "Create sets from folder structure" is on)
             let mut files: Vec<(PathBuf, Option<String>)> = Vec::new();
             for p in paths {
+                // A ZIP is unpacked into the library's own folder (a folder named after it),
+                // and its fonts come in from there.
+                let p = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
+                    match unzip_into(&p, &location) {
+                        Some(dir) => dir,
+                        None => continue,
+                    }
+                } else {
+                    p
+                };
                 if p.is_dir() {
                     let set = make_sets.then(|| p.file_name().map(|n| n.to_string_lossy().to_string())).flatten();
                     for e in walkdir::WalkDir::new(&p).into_iter().flatten() {
@@ -1946,4 +2045,24 @@ impl eframe::App for KernshipApp {
             self.st.save();
         }
     }
+}
+
+/// Unpacks `zip` into a new folder inside `dest` named after it, without the "__MACOSX"
+/// leftovers; returns the folder, or None when it cannot be unpacked.
+fn unzip_into(zip: &std::path::Path, dest: &std::path::Path) -> Option<PathBuf> {
+    let stem = zip.file_stem()?.to_string_lossy().to_string();
+    let mut dir = dest.join(&stem);
+    let mut n = 2;
+    while dir.exists() {
+        dir = dest.join(format!("{stem} {n}"));
+        n += 1;
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let ok = std::process::Command::new("ditto").args(["-x", "-k"]).arg(zip).arg(&dir).status().is_ok_and(|s| s.success());
+    if !ok {
+        let _ = std::fs::remove_dir_all(&dir);
+        return None;
+    }
+    let _ = std::fs::remove_dir_all(dir.join("__MACOSX"));
+    Some(dir)
 }

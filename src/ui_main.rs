@@ -123,6 +123,8 @@ pub fn run_action(app: &mut KernshipApp, ctx: &egui::Context, a: crate::menubar:
             }
         }
         A::ToggleInfo => app.toggle_pane(InfoMode::Info, now),
+        A::Back => app.go_back(),
+        A::Forward => app.go_forward(),
         A::ToggleSidebar => app.st.sidebar_visible = !app.st.sidebar_visible,
         A::FloatOnTop => {
             app.st.float_on_top = !app.st.float_on_top;
@@ -137,6 +139,7 @@ pub fn run_action(app: &mut KernshipApp, ctx: &egui::Context, a: crate::menubar:
             app.toast("Checking open documents for missing fonts…", now);
         }
         A::SyncGoogleFonts => app.start_loading(true),
+        A::ImportFontBook => app.import_font_book(now),
         A::Welcome => app.dialog = Dialog::Welcome,
         A::ToggleDarkMode => {
             let light_now = crate::theme::light_t() > 0.5;
@@ -370,6 +373,27 @@ fn shortcuts(app: &mut KernshipApp, ctx: &egui::Context, now: f64) {
         }
     }
     let keys = ctx.input(|i| i.events.clone());
+    // Type to jump: letters typed over the list (not in a field) select the first family that
+    // starts with them; a pause of a second starts a new word.
+    if !typing && app.dialog == Dialog::None && !app.is_icon_nav() && app.nav != Nav::Health {
+        for e in &keys {
+            if let egui::Event::Text(t) = e {
+                if t.chars().all(|c| c.is_alphanumeric() || c == ' ') && !(t == " " && app.jump.0.is_empty()) {
+                    if now - app.jump.1 > 1.0 {
+                        app.jump.0.clear();
+                    }
+                    app.jump.0.push_str(&t.to_lowercase());
+                    app.jump.1 = now;
+                    let want = app.jump.0.clone();
+                    let hit = app.groups.iter().find(|g| g.faces.first().is_some_and(|&i| app.all[i].family.to_lowercase().starts_with(&want)));
+                    if let Some(&i) = hit.and_then(|g| g.faces.first()) {
+                        app.selected = vec![app.all[i].id.clone()];
+                        app.center_selected = app.center_selected.max(3);
+                    }
+                }
+            }
+        }
+    }
     for e in keys {
         let egui::Event::Key { key, pressed: true, modifiers: m, .. } = e else { continue };
         use egui::Key;
@@ -438,11 +462,15 @@ fn shortcuts(app: &mut KernshipApp, ctx: &egui::Context, now: f64) {
                     app.selected = app.groups.iter().flat_map(|g| g.faces.iter().map(|&i| app.all[i].id.clone())).collect();
                 }
                 Key::S if m.ctrl => app.st.sidebar_visible = !app.st.sidebar_visible,
+                Key::OpenBracket => app.go_back(),
+                Key::CloseBracket => app.go_forward(),
                 _ => {}
             }
             app.save_soon(now);
         } else if !typing {
             match key {
+                // a space inside a name being typed to jump is part of the name
+                Key::Space if !app.jump.0.is_empty() && now - app.jump.1 < 1.0 => {}
                 Key::Space => {
                     if let Some(id) = sel.first().cloned() {
                         app.dialog = if app.dialog == (Dialog::Details { font_id: id.clone() }) { Dialog::None } else { Dialog::Details { font_id: id } };

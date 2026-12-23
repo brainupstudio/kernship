@@ -25,6 +25,47 @@ pub struct FontProps {
     pub langs: u32,
     /// false when only the catalog was known (no file to measure).
     pub measured: bool,
+    /// Bit i set = has the OpenType feature FEATURES[i].
+    #[serde(default)]
+    pub features: u32,
+    /// Which measurement made this entry (older entries are measured again).
+    #[serde(default)]
+    pub v: u8,
+}
+
+/// The current measurement: 2 added the OpenType features.
+pub const VERSION: u8 = 2;
+
+/// OpenType features the search panel can ask for: (tag, or tag prefix for the stylistic
+/// sets; name).
+pub const FEATURES: [(&str, &str); 10] = [
+    ("smcp", "Small Caps"),
+    ("liga", "Ligatures"),
+    ("dlig", "Discretionary Ligatures"),
+    ("swsh", "Swashes"),
+    ("ss", "Stylistic Sets"),
+    ("tnum", "Tabular Figures"),
+    ("onum", "Old-Style Figures"),
+    ("frac", "Fractions"),
+    ("zero", "Slashed Zero"),
+    ("case", "Case-Sensitive Forms"),
+];
+
+/// The FEATURES a font's GSUB and GPOS tables name.
+pub fn feature_bits(face: &ttf_parser::Face) -> u32 {
+    let mut bits = 0u32;
+    for table in [face.tables().gsub, face.tables().gpos].into_iter().flatten() {
+        for feat in table.features {
+            let tag = feat.tag.to_string();
+            for (i, (want, _)) in FEATURES.iter().enumerate() {
+                let hit = if *want == "ss" { tag.len() == 4 && tag.starts_with("ss") && tag[2..].chars().all(|c| c.is_ascii_digit()) } else { tag == *want };
+                if hit {
+                    bits |= 1 << i;
+                }
+            }
+        }
+    }
+    bits
 }
 
 /// (code, name, characters the language needs, Google Fonts subset that covers it).
@@ -101,7 +142,7 @@ pub fn measure(path: &Path, index: u32) -> Option<FontProps> {
             langs |= 1 << i;
         }
     }
-    Some(FontProps { xheight, oldstyle, contrast: contrast(&data, index), width_class, color, langs, measured: true })
+    Some(FontProps { xheight, oldstyle, contrast: contrast(&data, index), width_class, color, langs, measured: true, features: feature_bits(&face), v: VERSION })
 }
 
 /// Stroke contrast of "o": the side stroke (scanning the middle row) against the top stroke
@@ -172,6 +213,11 @@ mod tests {
     use super::*;
     #[test]
     fn measures_system_fonts() {
+        // Times New Roman has standard and discretionary ligatures
+        let bit = |tag: &str| 1u32 << FEATURES.iter().position(|(t, _)| *t == tag).unwrap();
+        if let Some(m) = measure(Path::new("/System/Library/Fonts/Supplemental/Times New Roman.ttf"), 0) {
+            assert_eq!(m.features & (bit("liga") | bit("dlig")), bit("liga") | bit("dlig"));
+        }
         for (p, i) in [
             ("/System/Library/Fonts/Supplemental/Georgia.ttf", 0),
             ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 0),
@@ -181,7 +227,8 @@ mod tests {
             ("/System/Library/Fonts/Supplemental/Arial Narrow.ttf", 0),
         ] {
             if let Some(m) = measure(Path::new(p), i) {
-                println!("{p}: xh {:.2} old {:.2} contrast {:.2} width {} color {} langs {:b}", m.xheight, m.oldstyle, m.contrast, m.width_class, m.color, m.langs);
+                println!("{p}: xh {:.2} old {:.2} contrast {:.2} width {} color {} langs {:b} features {:b}", m.xheight, m.oldstyle, m.contrast, m.width_class, m.color, m.langs, m.features);
+                assert_eq!(m.v, VERSION);
             }
         }
     }

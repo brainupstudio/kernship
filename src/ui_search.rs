@@ -89,6 +89,19 @@ fn chip(ui: &mut Ui, id: &str, label: &str, on: bool, tip: &str, draw: impl FnOn
     r
 }
 
+/// A chip with a word and no pictogram (the Style row).
+fn text_chip(ui: &mut Ui, id: &str, label: &str, on: bool, tip: &str) -> egui::Response {
+    let text_w = ui.fonts(|f| f.layout_no_wrap(label.to_string(), ui_medium(13.0), pal().ground).size().x);
+    let (rect, r) = ui.allocate_exact_size(vec2(text_w + 20.0, CHIP_H), Sense::click());
+    let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
+    focus_ring(ui, &r, rect, 4.0);
+    let hv = fade(ui, ("sp-chip", id), r.hovered());
+    let st = fade(ui, ("sp-chip-on", id), on);
+    ui.painter().rect_filled(rect, 4.0, mix(chip_fill(false, hv), pal().ink, st));
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, ui_medium(13.0), mix(pal().ink, pal().ground, st));
+    r
+}
+
 /// A joined group of icon cells (the Properties row); returns the clicked cell.
 fn segments(ui: &mut Ui, id: &str, on: &[bool], tips: &[&str], cell_w: f32, draw: impl Fn(&Painter, usize, Pos2, Color32)) -> Option<usize> {
     let n = on.len();
@@ -275,6 +288,56 @@ pub fn search_popover(app: &mut KernshipApp, ui: &mut Ui, search: Rect, now: f64
                                 }
                             }
                         });
+                    });
+                });
+
+                // Style: slant, file format, how many styles the family has, OpenType features.
+                ui.add_space(2.0);
+                ui.label(egui::RichText::new("Style").font(ui_bold(12.0)).color(pal().dim));
+                ui.horizontal_wrapped(|ui| {
+                    let pf = &mut app.props_filter;
+                    for (i, (label, tip)) in [("Upright", ""), ("Italic", "Italic and oblique styles")].iter().enumerate() {
+                        if text_chip(ui, &format!("slant{i}"), label, pf.slant[i], tip).clicked() {
+                            pf.slant[i] = !pf.slant[i];
+                            refocus = true;
+                        }
+                    }
+                    for (i, (label, tip)) in [("OTF", "OpenType (.otf)"), ("TTF", "TrueType (.ttf)"), ("Collection", "Font collections (.ttc, .otc)")].iter().enumerate() {
+                        if text_chip(ui, &format!("format{i}"), label, pf.format[i], tip).clicked() {
+                            pf.format[i] = !pf.format[i];
+                            refocus = true;
+                        }
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    let pf = &mut app.props_filter;
+                    for (i, label) in ["1 style", "2–4", "5–9", "10+ styles"].iter().enumerate() {
+                        if text_chip(ui, &format!("styles{i}"), label, pf.styles[i], "Styles in the family").clicked() {
+                            pf.styles[i] = !pf.styles[i];
+                            refocus = true;
+                        }
+                    }
+                    // OpenType features: a menu of features, every one ticked must be there.
+                    let feats = pf.features;
+                    let n = feats.count_ones();
+                    let label = match n {
+                        0 => "OpenType Features".to_string(),
+                        1 => crate::props::FEATURES[feats.trailing_zeros() as usize].1.to_string(),
+                        _ => format!("{n} Features"),
+                    };
+                    let resp = text_chip(ui, "features", &label, n > 0, "Fonts that have every feature ticked");
+                    crate::ui_main::click_menu(ui, &resp, "sp-features", |ui| {
+                        crate::theme::menu_layout(ui, true, false);
+                        if crate::theme::menu_item(ui, "Any Features", "", true, feats == 0) {
+                            app.props_filter.features = 0;
+                        }
+                        crate::theme::menu_separator(ui);
+                        for (i, (_, name)) in crate::props::FEATURES.iter().enumerate() {
+                            let on = feats & (1 << i) != 0;
+                            if crate::theme::menu_item(ui, name, "", true, on) {
+                                app.props_filter.features ^= 1 << i;
+                            }
+                        }
                     });
                 });
 

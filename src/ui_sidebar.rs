@@ -284,6 +284,10 @@ pub fn plus_menu(app: &mut KernshipApp, ui: &mut Ui, now: f64) {
         }
         ui.close_menu();
     }
+    if crate::theme::mi(ui, "Import Font Book Collections") {
+        app.import_font_book(now);
+        ui.close_menu();
+    }
     if crate::theme::mi(ui, "Open Library…") {
         if let Some(f) = crate::ui_main::pick_library() {
             app.open_library(f, now);
@@ -545,6 +549,14 @@ pub fn draw(app: &mut KernshipApp, ui: &mut Ui, panel: Rect, now: f64) {
                 app.dialog = Dialog::NewCollection { library: lib.id.clone(), parent: None, name: "Untitled Set".into() };
                 ui.close_menu();
             }
+            if crate::theme::mi(ui, "Sort Sets by Name") {
+                if let Some(l) = app.st.libraries.iter_mut().find(|l| l.id == lib.id) {
+                    // nested sets keep their parent; siblings fall into name order
+                    l.collections.sort_by_key(|c| c.name.to_lowercase());
+                }
+                app.save_soon(now);
+                ui.close_menu();
+            }
             ui.separator();
             if crate::theme::mi(ui, "Rename") {
                 app.dialog = Dialog::Rename { what: RenameWhat::Library(lib.id.clone()), name: lib.name.clone() };
@@ -579,6 +591,11 @@ pub fn draw(app: &mut KernshipApp, ui: &mut Ui, panel: Rect, now: f64) {
             crate::theme::menu_style(ui);
             if crate::theme::mi(ui, "Rename") {
                 app.dialog = Dialog::Rename { what: RenameWhat::Tag(t.id.clone()), name: t.name.clone() };
+                ui.close_menu();
+            }
+            if crate::theme::mi(ui, "Sort Tags by Name") {
+                app.st.tags.sort_by_key(|t| t.name.to_lowercase());
+                app.save_soon(now);
                 ui.close_menu();
             }
             if crate::theme::mi(ui, "Delete") {

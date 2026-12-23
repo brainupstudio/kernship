@@ -29,10 +29,13 @@ pub enum Action {
     IncreaseSize,
     DecreaseSize,
     ToggleInfo,
+    Back,
+    Forward,
     ToggleSidebar,
     FloatOnTop,
     CheckMissingFonts,
     SyncGoogleFonts,
+    ImportFontBook,
     Welcome,
     ToggleDarkMode,
     /// From the menu bar icon: bring the window back.
@@ -78,6 +81,8 @@ pub const ICONS: &[(&str, &str)] = &[
     ("Decrease Size", "minus.magnifyingglass"),
     ("Toggle Sidebar", "sidebar.left"),
     ("Toggle Info Pane", "info.circle"),
+    ("Back", "chevron.left"),
+    ("Forward", "chevron.right"),
     ("Toggle Dark Mode", "moon"),
     ("Float on Top", "pin"),
     ("Welcome to Kernship", "sparkles"),
@@ -127,6 +132,7 @@ impl MenuBar {
         item(&file, "New Tag", acc(cmd | Modifiers::SHIFT, Code::KeyN), Action::NewTag);
         item(&file, "New Smart Filter…", acc(cmd | Modifiers::ALT, Code::KeyN), Action::NewSmartFilter);
         let _ = file.append(&PredefinedMenuItem::separator());
+        item(&file, "Import Font Book Collections", None, Action::ImportFontBook);
         item(&file, "Sync Google Fonts", None, Action::SyncGoogleFonts);
         // ⌘W: same path as the red button (performClose:), so with Run in Background the
         // window goes to the menu bar instead of quitting.
@@ -160,6 +166,9 @@ impl MenuBar {
         let _ = view.append(&PredefinedMenuItem::separator());
         item(&view, "Toggle Sidebar", acc(cmd | Modifiers::CONTROL, Code::KeyS), Action::ToggleSidebar);
         item(&view, "Toggle Info Pane", acc(cmd, Code::KeyI), Action::ToggleInfo);
+        let _ = view.append(&PredefinedMenuItem::separator());
+        item(&view, "Back", acc(cmd, Code::BracketLeft), Action::Back);
+        item(&view, "Forward", acc(cmd, Code::BracketRight), Action::Forward);
         item(&view, "Toggle Dark Mode", acc(cmd, Code::KeyD), Action::ToggleDarkMode);
 
         let window = Submenu::new("Window", true);
