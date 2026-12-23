@@ -278,8 +278,9 @@ pub fn apply_style(ctx: &egui::Context) {
     v.widgets.noninteractive.bg_stroke = hairline(c.rule);
     v.extreme_bg_color = c.field;
     v.override_text_color = Some(c.ink);
-    // Selected text in a field keeps its ink on a grey fill.
-    v.selection.bg_fill = c.sel_fill;
+    // Selected text keeps its ink on a grey clearly lighter (dark) or darker (light) than the
+    // field, still without a hue.
+    v.selection.bg_fill = mix(c.sel_fill, c.ink, 0.3);
     v.selection.stroke = Stroke::new(1.0_f32, c.ink);
     v.text_cursor.stroke = Stroke::new(1.5_f32, c.ink);
     v.hyperlink_color = c.ink;

@@ -13,8 +13,11 @@ see the [README](../README.md).
   list views, **Convert for Web**, the **Info** pane and the search field.
 - **Fonts**: families with their styles, as cards (grid, ⌘1) or as a table (list, ⌘2).
 - **Preview text** (the bar at the bottom): type your own text, or pick a sample (123, ABC,
-  abc, pangrams in several languages, lorem, symbols). ⌘E edits it.
-- **Right pane**: *Info* about the selected font (version, designer, copyright, licence and its
+  abc, pangrams in several languages, lorem, symbols). ⌘E edits it. A card says how many
+  characters of it the font lacks (point at the note to see which); a font that has little of
+  it shows a sample in its own script instead (Japanese, Arabic, Cyrillic…).
+- **Right pane**: with several fonts selected, it compares them, one under the other. With one,
+  *Info* about the selected font (version, designer, copyright, licence and its
   glyphs), or *Convert for Web*.
 
 ![The list view](screenshots/list.png)

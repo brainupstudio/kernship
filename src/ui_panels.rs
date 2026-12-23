@@ -243,16 +243,47 @@ pub fn info_panel(app: &mut KernshipApp, ui: &mut Ui, panel: Rect, now: f64) {
         });
         return;
     };
+    // Several fonts selected: the pane compares them, the same text one under the other.
+    if app.selected.len() > 1 {
+        compare(app, ui, inner.width());
+        return;
+    }
     ui.label(RichText::new(&f.family).font(ui_bold(16.0)).color(pal().ink));
     ui.label(RichText::new(&f.style).color(pal().dim));
-    if app.selected.len() > 1 {
-        ui.label(RichText::new(format!("{} fonts selected", app.selected.len())).small().color(pal().faint));
-    }
     ui.add_space(6.0);
     tab_bar(app, ui);
     ui.separator();
     egui::ScrollArea::vertical().id_salt("inspector").auto_shrink([false, false]).show(ui, |ui| {
         inspector_body(app, ui, &f, inner.width(), now);
+    });
+}
+
+/// How many selected fonts the comparison shows.
+const COMPARE_MAX: usize = 24;
+
+/// The selected fonts, each with its name and the preview text (or a pangram) at one size, so
+/// they read side by side; a smaller line below shows the figures.
+fn compare(app: &mut KernshipApp, ui: &mut Ui, width: f32) {
+    let n = app.selected.len();
+    ui.label(RichText::new("Compare").font(ui_bold(16.0)).color(pal().ink));
+    ui.label(RichText::new(format!("{n} fonts selected")).color(pal().dim));
+    ui.add_space(8.0);
+    ui.separator();
+    let text = if app.st.preview_text.trim().is_empty() { "Hamburgefonstiv".to_string() } else { app.st.preview_text.lines().next().unwrap_or("").to_string() };
+    let ids: Vec<String> = app.selected.iter().take(COMPARE_MAX).cloned().collect();
+    egui::ScrollArea::vertical().id_salt("compare").auto_shrink([false, false]).show(ui, |ui| {
+        for id in &ids {
+            let Some(f) = app.font(id).cloned() else { continue };
+            ui.add_space(6.0);
+            ui.label(RichText::new(f.display_name()).font(ui_medium(12.0)).color(pal().dim));
+            sample_line(app, ui, &f, &text, 30.0, width);
+            sample_line(app, ui, &f, "0123456789 &?!", 14.0, width);
+            ui.add_space(2.0);
+            ui.separator();
+        }
+        if n > COMPARE_MAX {
+            ui.label(RichText::new(format!("The first {COMPARE_MAX} of {n} are shown.")).small().color(pal().faint));
+        }
     });
 }
 

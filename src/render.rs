@@ -24,8 +24,56 @@ pub struct Job {
     pub locate: Box<dyn FnOnce() -> Option<(PathBuf, u32)> + Send>,
 }
 
+/// What a preview says besides its picture.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Note {
+    /// Characters of the preview text the font does not have (drawn as empty boxes).
+    Missing(String),
+    /// The font has too little of the preview text: a sample in its own writing system was
+    /// drawn instead, named here.
+    Script(&'static str),
+}
+
+/// Samples for fonts that cannot show the preview text, in the order they are tried.
+const SCRIPT_SAMPLES: [(&str, &str); 12] = [
+    ("Cyrillic", "Съешь же ещё этих мягких булок"),
+    ("Greek", "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία"),
+    ("Japanese", "いろはにほへと ちりぬるを"),
+    ("Chinese", "天地玄黄 宇宙洪荒 日月盈昃"),
+    ("Korean", "다람쥐 헌 쳇바퀴에 타고파"),
+    ("Arabic", "نص حكيم له سر قاطع وذو شأن"),
+    ("Hebrew", "דג סקרן שט בים מאוכזב"),
+    ("Devanagari", "ऋषियों को सताने वाले दुष्ट राक्षसों"),
+    ("Thai", "เป็นมนุษย์สุดประเสริฐเลิศคุณค่า"),
+    ("Armenian", "Բել դղյակի ձախ ժամն օֆ"),
+    ("Georgian", "სწრაფი ყავისფერი მელა"),
+    ("Bengali", "আমি বাংলায় গান গাই"),
+];
+
+/// The text to draw for `text` in `font`, and what to say about it: the text itself with its
+/// missing characters, or, when the font lacks most of it, a sample in its own script.
+pub fn choose_text(font: &FontArc, text: &str) -> (String, Option<Note>) {
+    let letters: Vec<char> = text.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect();
+    let mut missing: Vec<char> = Vec::new();
+    for &c in &letters {
+        if font.glyph_id(c).0 == 0 && !missing.contains(&c) {
+            missing.push(c);
+        }
+    }
+    let lacking = letters.iter().filter(|c| missing.contains(c)).count();
+    if !letters.is_empty() && lacking * 2 >= letters.len() {
+        for (name, sample) in SCRIPT_SAMPLES {
+            if sample.chars().filter(|c| !c.is_whitespace()).all(|c| font.glyph_id(c).0 != 0) {
+                return (sample.to_string(), Some(Note::Script(name)));
+            }
+        }
+    }
+    let note = (!missing.is_empty()).then(|| Note::Missing(missing.into_iter().collect()));
+    (text.to_string(), note)
+}
+
 pub enum Output {
-    Image(egui::ColorImage),
+    Image(egui::ColorImage, Option<Note>),
     Failed,
     /// Scrolled out of view before its turn: not drawn (asked again if it comes back).
     Skipped,
@@ -45,6 +93,7 @@ pub struct Renderer {
     shared: Arc<Shared>,
     pending: HashSet<RenderKey>,
     pub textures: HashMap<RenderKey, Option<(egui::TextureHandle, egui::Vec2)>>,
+    notes: HashMap<RenderKey, Note>,
     order: VecDeque<RenderKey>,
     born: HashMap<RenderKey, f64>,
 }
@@ -85,18 +134,19 @@ impl Renderer {
                 let out = match (job.locate)() {
                     Some((path, idx)) => match load_font(&s, &path, idx) {
                         Some(f) => {
-                            let text = if key.text == crate::ui_main::ICON_MARK {
-                                codepoints(&f, 40)
+                            let (text, note) = if key.text == crate::ui_main::ICON_MARK {
+                                let t = codepoints(&f, 40)
                                     .into_iter()
                                     .filter(|c| (*c as u32) >= 0xE000)
                                     .take(16)
                                     .flat_map(|c| [c, ' '])
-                                    .collect::<String>()
+                                    .collect::<String>();
+                                (t, None)
                             } else {
-                                key.text.clone()
+                                choose_text(&f, &key.text)
                             };
                             rasterize(&f, &text, key.px as f32, key.max_w, key.spacing as f32 / 100.0)
-                            .map(Output::Image)
+                            .map(|img| Output::Image(img, note))
                             .unwrap_or(Output::Failed)
                         }
                         None => Output::Failed,
@@ -107,7 +157,7 @@ impl Renderer {
                 ctx.request_repaint();
             });
         }
-        Self { shared, pending: HashSet::new(), textures: HashMap::new(), order: VecDeque::new(), born: HashMap::new() }
+        Self { shared, pending: HashSet::new(), textures: HashMap::new(), notes: HashMap::new(), order: VecDeque::new(), born: HashMap::new() }
     }
 
     /// Returns the texture for `key`, queueing it when missing. `None` while it is being drawn.
@@ -153,7 +203,10 @@ impl Renderer {
             self.pending.remove(&key);
             let entry = match out {
                 Output::Skipped => continue,
-                Output::Image(img) => {
+                Output::Image(img, note) => {
+                    if let Some(n) = note {
+                        self.notes.insert(key.clone(), n);
+                    }
                     let size = egui::vec2(img.size[0] as f32, img.size[1] as f32);
                     let tex = ctx.load_texture(
                         format!("pv-{}-{}", key.font_id, key.px),
@@ -172,6 +225,7 @@ impl Renderer {
             if let Some(k) = self.order.pop_front() {
                 self.textures.remove(&k);
                 self.born.remove(&k);
+                self.notes.remove(&k);
             }
         }
     }
@@ -180,8 +234,14 @@ impl Renderer {
         self.pending.len()
     }
 
+    /// What the drawn preview for `key` says besides its picture, if anything.
+    pub fn note(&self, key: &RenderKey) -> Option<&Note> {
+        self.notes.get(key)
+    }
+
     pub fn forget_font(&mut self, font_id: &str) {
         self.textures.retain(|k, _| k.font_id != font_id);
+        self.notes.retain(|k, _| k.font_id != font_id);
     }
 
     pub fn font(&self, path: &PathBuf, idx: u32) -> Option<FontArc> {
@@ -269,4 +329,26 @@ pub fn codepoints(font: &FontArc, limit: usize) -> Vec<char> {
     v.dedup();
     v.truncate(limit);
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn arial() -> Option<FontArc> {
+        let data = std::fs::read("/System/Library/Fonts/Supplemental/Arial.ttf").ok()?;
+        Some(FontArc::new(FontVec::try_from_vec(data).ok()?))
+    }
+
+    #[test]
+    fn notes_what_a_font_cannot_show() {
+        let Some(f) = arial() else { return };
+        assert_eq!(choose_text(&f, "Hello"), ("Hello".to_string(), None));
+        // a few characters missing: the text stays, and they are named
+        assert_eq!(choose_text(&f, "Hello world 東京"), ("Hello world 東京".to_string(), Some(Note::Missing("東京".into()))));
+        // most of it missing: a sample in a script the font has stands in
+        let (text, note) = choose_text(&f, "東京大阪");
+        assert_eq!(note, Some(Note::Script("Cyrillic")));
+        assert!(text.starts_with("Съешь"));
+    }
 }

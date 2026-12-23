@@ -1119,6 +1119,27 @@ pub fn preview_image_with(app: &mut KernshipApp, ui: &Ui, idx: usize, name: Opti
                 Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
                 color.gamma_multiply(a),
             );
+            // What the picture does not say: characters the font lacks, or that a sample in
+            // its own script stands in for the preview text.
+            if let Some(note) = app.renderer.note(&key).cloned() {
+                let (short, tip) = match &note {
+                    crate::render::Note::Missing(chars) => {
+                        // a count on the card (the interface font may lack the very characters
+                        // the font lacks); the characters with their code points in the tip
+                        let n = chars.chars().count();
+                        let list = chars.chars().map(|c| format!("{c} (U+{:04X})", c as u32)).collect::<Vec<_>>().join(", ");
+                        (format!("{n} missing"), format!("The font has no glyph for: {list}"))
+                    }
+                    crate::render::Note::Script(name) => (name.to_string(), format!("This font has little of the preview text: shown in its {name} script")),
+                };
+                let g = ui.painter().layout_no_wrap(short, ui_font(11.0), pal().dim);
+                let at = pos2(text_rect.right() - g.size().x - 6.0, text_rect.bottom() - g.size().y - 2.0);
+                let chip = Rect::from_min_size(at, g.size()).expand2(vec2(5.0, 2.0));
+                ui.painter().rect_filled(chip, 4.0, pal().panel_hi);
+                ui.painter().galley(at, g, pal().dim);
+                let hover = ui.interact(chip, ui.id().with(("pv-note", &key.font_id)), Sense::hover());
+                hover.on_hover_text(tip);
+            }
         }
         Some(None) => {
             ui.painter().text(
