@@ -11,7 +11,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The script itself, once: shellcheck comes with the Linux runner, while installing it with
+  # Homebrew on the Intel Mac runner could take longer than the whole test.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: The script is plain ASCII and passes shellcheck
+        run: |
+          if LC_ALL=C grep -n '[^ -~]' scripts/install.sh; then echo "non-ASCII characters"; exit 1; fi
+          shellcheck -s sh scripts/install.sh
+
   macos:
+    timeout-minutes: 15
     strategy:
       matrix:
         # Apple Silicon and Intel runners: each must get its own build
@@ -19,11 +32,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: The script is plain ASCII and passes shellcheck
-        run: |
-          if LC_ALL=C grep -n '[^ -~]' scripts/install.sh; then echo "non-ASCII characters"; exit 1; fi
-          brew install shellcheck >/dev/null 2>&1 || true
-          shellcheck -s sh scripts/install.sh
       - name: Install into a test folder
         run: KERNSHIP_DIR="$RUNNER_TEMP/apps" sh scripts/install.sh
       - name: The app is there, for this Mac, unmarked and intact
