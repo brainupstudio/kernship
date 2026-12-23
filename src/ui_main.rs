@@ -537,74 +537,70 @@ pub fn thousands(n: usize) -> String {
     out
 }
 
-/// The sign band: where you are, what is selected and how many fonts are listed, read like a
-/// direction sign ("Google Fonts → Abhaya Libre → SemiBold   7,986 styles").
+/// Where you are, as a heading (not a control): the source in SemiBold, then what is selected
+/// in grey ("Google Fonts › Abhaya Libre › SemiBold"), and on the right what the list holds
+/// ("1,961 families · 7,986 styles · 74 active"). No box, so it never reads as a field.
 fn sign_band(app: &KernshipApp, ui: &Ui, rect: Rect) {
     let c = pal();
-    let p = ui.painter().with_clip_rect(rect);
-    p.rect_filled(rect, CTRL_RADIUS, c.ink);
     let cy = rect.center().y;
-    let mut right = rect.right() - 12.0;
     let icons = app.is_icon_nav();
-    let label = if icons {
-        let n = app.nav_count(&app.nav);
-        format!("{} {}", thousands(n), if n == 1 { "icon" } else { "icons" })
-    } else {
-        let n: usize = app.groups.iter().map(|g| g.faces.len()).sum();
-        let on = app.groups.iter().flat_map(|g| g.faces.iter()).filter(|&&i| app.all[i].source != Source::System && app.is_active(&app.all[i])).count();
-        let styles = format!("{} {}", thousands(n), if n == 1 { "style" } else { "styles" });
-        if on > 0 {
-            format!("{styles}, {} active", thousands(on))
-        } else {
-            styles
-        }
-    };
-    let r = p.text(pos2(right, cy), Align2::RIGHT_CENTER, label, ui_bold(13.0), c.ground);
-    right = r.left() - 12.0;
-    p.line_segment([pos2(right, rect.top() + 7.0), pos2(right, rect.bottom() - 7.0)], Stroke::new(1.0_f32, c.ground.gamma_multiply(0.4)));
-    right -= 10.0;
-    let mut parts: Vec<(String, bool)> = Vec::new();
+    let plural = |n: usize, one: &str, many: &str| format!("{} {}", thousands(n), if n == 1 { one } else { many });
+    let mut facts: Vec<String> = Vec::new();
     if icons {
-        parts.push(("Icon Fonts".to_string(), false));
+        facts.push(plural(app.nav_count(&app.nav), "icon", "icons"));
+    } else {
+        let styles: usize = app.groups.iter().map(|g| g.faces.len()).sum();
+        let on = app.groups.iter().flat_map(|g| g.faces.iter()).filter(|&&i| app.all[i].source != Source::System && app.is_active(&app.all[i])).count();
+        if app.groups.len() != styles {
+            facts.push(plural(app.groups.len(), "family", "families"));
+        }
+        facts.push(plural(styles, "style", "styles"));
+        if on > 0 {
+            facts.push(format!("{} active", thousands(on)));
+        }
+    }
+    let info = facts.join("  ·  ");
+    let p = ui.painter().with_clip_rect(rect);
+    let r = p.text(pos2(rect.right() - 4.0, cy), Align2::RIGHT_CENTER, info, ui_font(13.0), c.dim);
+    let right = r.left() - 16.0;
+    let mut parts: Vec<String> = Vec::new();
+    if icons {
+        parts.push("Icon Fonts".to_string());
         if let Nav::IconFamily(id) = &app.nav {
             if let Some(set) = app.icon_set(id) {
-                parts.push((set.name.clone(), true));
+                parts.push(set.name.clone());
             }
         }
     } else {
-        parts.push((app.nav_title(), false));
+        parts.push(app.nav_title());
         match app.selected.len() {
             0 => {}
             1 => {
                 if let Some(f) = app.font(&app.selected[0]) {
-                    parts.push((f.family.clone(), false));
-                    parts.push((f.style.clone(), true));
+                    parts.push(f.family.clone());
+                    parts.push(f.style.clone());
                 }
             }
-            n => parts.push((format!("{n} fonts selected"), true)),
+            n => parts.push(format!("{n} fonts selected")),
         }
     }
-    // Lay the parts out left to right; a part that does not fit is left out with its arrow
-    // (the name of the place always stays).
+    // Left to right; a part that does not fit is left out with its separator (the name of the
+    // place always stays).
     let p = ui.painter().with_clip_rect(Rect::from_min_max(rect.min, pos2(right, rect.max.y)));
-    let mut x = rect.left() + 12.0;
-    for (i, (text, strong)) in parts.iter().enumerate() {
-        let font = if *strong { ui_bold(13.0) } else { ui_medium(13.0) };
-        let w = ui.fonts(|f| f.layout_no_wrap(text.clone(), font.clone(), c.ground).size().x);
-        let lead = if i > 0 { 22.0 } else { 0.0 };
+    let mut x = rect.left() + 4.0;
+    for (i, text) in parts.iter().enumerate() {
+        let (font, col) = if i == 0 { (ui_bold(16.0), c.ink) } else { (ui_font(13.5), c.dim) };
+        let w = ui.fonts(|f| f.layout_no_wrap(text.clone(), font.clone(), col).size().x);
+        let lead = if i > 0 { 20.0 } else { 0.0 };
         if i > 0 && x + lead + w > right {
             break;
         }
         if i > 0 {
-            let s = Stroke::new(1.4_f32, c.ground);
-            let ac = pos2(x + 7.0, cy);
-            p.line_segment([ac + vec2(-5.0, 0.0), ac + vec2(5.0, 0.0)], s);
-            p.line_segment([ac + vec2(1.5, -3.5), ac + vec2(5.0, 0.0)], s);
-            p.line_segment([ac + vec2(1.5, 3.5), ac + vec2(5.0, 0.0)], s);
+            p.text(pos2(x + 10.0, cy), Align2::CENTER_CENTER, "›", ui_font(14.0), c.faint);
             x += lead;
         }
-        p.text(pos2(x, cy), Align2::LEFT_CENTER, text, font, c.ground);
-        x += w + 8.0;
+        p.text(pos2(x, cy), Align2::LEFT_CENTER, text, font, col);
+        x += w + 4.0;
     }
 }
 
@@ -1433,7 +1429,7 @@ fn preview_bar(app: &mut KernshipApp, ui: &mut Ui, content: Rect, now: f64) {
     let p = ui.painter().clone();
     p.add(egui::Shape::Rect(egui::epaint::RectShape::filled(bar.translate(vec2(0.0, 8.0)).expand(2.0), 10.0, Color32::from_black_alpha(60)).with_blur_width(18.0)));
     p.rect_filled(bar, 8.0, pal().ground);
-    p.rect_stroke(bar, 8.0, Stroke::new(1.0_f32, pal().ink), StrokeKind::Inside);
+    p.rect_stroke(bar, 8.0, Stroke::new(1.0_f32, pal().rule_strong), StrokeKind::Inside);
     // Block clicks from reaching the cards underneath.
     let _ = ui.interact(bar, ui.id().with("pbar-bg"), Sense::click());
 

@@ -16,6 +16,9 @@ pub struct Group {
     pub faces: Vec<usize>,
 }
 
+/// Seconds the Missing Fonts dialog stays up before it closes by itself.
+pub const MISSING_FONTS_TIMEOUT: f64 = 5.0 * 60.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Dialog {
     None,
@@ -154,6 +157,8 @@ pub struct KernshipApp {
 
     pub renderer: Renderer,
     pub dialog: Dialog,
+    /// When the Missing Fonts dialog opened: it closes by itself after a while.
+    pub missing_since: f64,
     pub inspector_tab: u8,
     pub toasts: Vec<(String, f64)>,
     pub watcher: DesignWatcher,
@@ -231,6 +236,7 @@ impl KernshipApp {
             dirty: true,
             downloading: HashSet::new(),
             dialog: Dialog::None,
+            missing_since: 0.0,
             inspector_tab: 4,
             toasts: Vec::new(),
             watcher: DesignWatcher::new(),
@@ -1557,6 +1563,7 @@ impl KernshipApp {
         }
         if !missing.is_empty() && !self.st.prefs.silent_mode && self.dialog == Dialog::None {
             self.dialog = Dialog::MissingFonts { app: req.app, names: missing };
+            self.missing_since = now;
         }
     }
 
@@ -1804,6 +1811,16 @@ impl eframe::App for KernshipApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         let now = ctx.input(|i| i.time);
         self.frame += 1;
+        // The Missing Fonts question concerns the document open at that moment: after a few
+        // minutes it is stale, so it goes away by itself.
+        if matches!(self.dialog, Dialog::MissingFonts { .. }) {
+            let left = MISSING_FONTS_TIMEOUT - (now - self.missing_since);
+            if left <= 0.0 {
+                self.dialog = Dialog::None;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+            }
+        }
         if self.ns_view == 0 {
             use raw_window_handle::HasWindowHandle;
             if let Ok(h) = frame.window_handle() {

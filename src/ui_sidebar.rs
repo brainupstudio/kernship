@@ -1,5 +1,5 @@
-//! The left source list: the rail. It is the one yellow surface of the interface (yellow
-//! lettering on near-black in the dark appearance) and reads like a sign.
+//! The left source list (the rail): one step above the ground, grey line pictograms, and the
+//! current source as a quiet grey row.
 use crate::app::{Dialog, RemoveWhat, RenameWhat, KernshipApp};
 use crate::model::*;
 use crate::theme::*;
@@ -160,7 +160,7 @@ fn row(
 }
 
 /// One line of the rail: arrow, pictogram on its square, name, and the number of fonts,
-/// always shown. The current source is the inverted band (painted by `draw`, which slides it).
+/// always shown. The current source is a filled row that fades in.
 #[allow(clippy::too_many_arguments)]
 fn row_count(
     ui: &mut Ui,
@@ -185,8 +185,9 @@ fn row_count(
     if hover_t > 0.0 {
         p.rect_filled(rect, 0.0, c.rail_hover.gamma_multiply(hover_t * (1.0 - sel_t)));
     }
-    if selected {
-        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("sb-band-at"), rect.top()));
+    // The current source: its row fills in place (it fades, it does not slide).
+    if sel_t > 0.0 {
+        p.rect_filled(rect, 0.0, c.band.gamma_multiply(sel_t));
     }
     // On the band the lettering takes the band's ink.
     let ink = mix(c.rail_ink, c.band_ink, sel_t);
@@ -207,11 +208,10 @@ fn row_count(
             }
         }
     }
-    // The pictogram: a square in the lettering's colour, the glyph in the ground's.
+    // The pictogram, line-drawn in grey (the lettering's colour on the selected row).
     let sq = Rect::from_center_size(pos2(panel.left() + 31.0 + indent, cy), vec2(20.0, 20.0));
     let icon_col = mix(c.rail_icon, c.band_ink, sel_t);
-    p.rect_filled(sq, 4.0, icon_col);
-    draw_icon(&p, sq.center(), icon, ground, icon_col);
+    draw_icon(&p, sq.center(), icon, icon_col, ground);
     let text_x = sq.right() + 9.0;
     let mut right = rect.right() - 12.0;
     let number = badge.or_else(|| count.map(|f| crate::ui_main::thousands(f())));
@@ -361,18 +361,6 @@ pub fn draw(app: &mut KernshipApp, ui: &mut Ui, panel: Rect, now: f64) {
     }
     ui.ctx().memory_mut(|m| m.data.insert_temp(sid, off));
     let mut y = top - off;
-
-    // The band of the current source slides from row to row (its place comes from the row
-    // drawn last frame, kept in list coordinates so scrolling does not animate it).
-    let band_id = egui::Id::new("sb-band-at");
-    if let Some(at) = ui.ctx().data_mut(|d| d.remove_temp::<f32>(band_id)) {
-        let target = at - top + off;
-        let first = ui.ctx().data(|d| d.get_temp::<bool>(band_id.with("seen")).is_none());
-        ui.ctx().data_mut(|d| d.insert_temp(band_id.with("seen"), true));
-        let by = ease_to(ui.ctx(), band_id.with("y"), target, if first { 0.0 } else { GLIDE_TIME }, GLIDE);
-        let band = Rect::from_min_size(pos2(panel.left(), by + top - off), vec2(panel.width(), SIDEBAR_ROW_H));
-        ui.painter_at(clip).rect_filled(band, 0.0, c.band);
-    }
 
     let sel = app.nav.clone();
     let mut go: Option<Nav> = None;
@@ -681,7 +669,7 @@ fn tally(app: &KernshipApp, ui: &Ui, foot: Rect) {
     let c = pal();
     let p = ui.painter_at(foot);
     p.rect_filled(foot, 0.0, c.rail);
-    p.line_segment([pos2(foot.left() + 14.0, foot.top()), pos2(foot.right() - 12.0, foot.top())], Stroke::new(1.0_f32, c.rail_ink));
+    p.line_segment([pos2(foot.left() + 14.0, foot.top()), pos2(foot.right() - 12.0, foot.top())], Stroke::new(1.0_f32, c.rule));
     p.text(pos2(foot.left() + 14.0, foot.top() + 18.0), Align2::LEFT_CENTER, "Activation", ui_bold(12.0), c.rail_dim);
     let mut n = [0usize; 3];
     for e in app.st.active.values() {

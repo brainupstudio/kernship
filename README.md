@@ -102,5 +102,5 @@ images and the zips for Apple Silicon and Intel into `dist/`, with `SHA256SUMS.t
 
 ## License
 
-[MIT](LICENSE). The interface typeface, Familjen Grotesk, is under the SIL Open Font License
-(`assets/fonts/FamiljenGrotesk-OFL.txt`).
+[MIT](LICENSE). The interface typeface, Geist, is under the SIL Open Font License
+(`assets/fonts/Geist-OFL.txt`).

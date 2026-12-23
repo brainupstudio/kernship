@@ -31,7 +31,7 @@ A font manager where the hand-off to the web is built in: any font in the librar
 ## Capabilities and Constraints
 
 - Rust, eframe/egui 0.31, everything custom-painted with egui's painter; icons are drawn with strokes, there is no icon font or image set.
-- The interface is set in Familjen Grotesk (SIL OFL), compiled into the binary; the macOS system font stands behind it for scripts it lacks.
+- The interface is set in Geist (SIL OFL), as in DevTrack, compiled into the binary; the macOS system font stands behind it for scripts it lacks.
 - Structure is fixed for the redesign (confirmed): left sidebar, toolbar, font grid / list, floating preview-text bar, right pane (Info / Convert for Web), search filter panel, settings window. Only the look may change: colour, typography, components, details.
 - Every existing function and shortcut stays.
 - Terminology in use: Library, Set, Tag, Smart Filter, Activate / Deactivate / Activate Temporarily, Starred, Convert for Web.

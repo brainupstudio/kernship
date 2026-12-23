@@ -3,8 +3,9 @@
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// Every colour of the interface, by job. Yellow belongs to the rail (the sidebar) and to
-/// nothing else; selection, primary actions and status are ink on ground.
+/// Every colour of the interface, by job. Neutral throughout, in the family of the other
+/// Brainup apps: a warm near-black (never pure black) in steps that keep the layers apart, or
+/// white with grey lines; selection, primary actions and status are ink on ground.
 #[derive(Clone, Copy)]
 pub struct Pal {
     /// The window behind the fonts.
@@ -19,14 +20,14 @@ pub struct Pal {
     pub field: Color32,
     /// Menus and popovers.
     pub menu: Color32,
-    /// The sidebar: the sign.
+    /// The sidebar, one step above the ground.
     pub rail: Color32,
     pub rail_ink: Color32,
     pub rail_dim: Color32,
-    /// Pictograms and status marks in the rail: the sign colour.
+    /// Pictograms and status marks in the rail.
     pub rail_icon: Color32,
     pub rail_hover: Color32,
-    /// The current source in the rail: the inverted band.
+    /// The current source in the rail: a quiet selected row.
     pub band: Color32,
     pub band_ink: Color32,
     pub ink: Color32,
@@ -42,47 +43,47 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
 }
 
 pub const DARK: Pal = Pal {
-    ground: rgb(16, 16, 16),
-    panel: rgb(28, 28, 27),
-    panel_hi: rgb(40, 40, 38),
-    sel_fill: rgb(58, 58, 54),
-    field: rgb(22, 22, 21),
-    menu: rgb(32, 32, 31),
-    rail: rgb(25, 25, 24),
-    rail_ink: rgb(242, 241, 236),
-    rail_dim: rgb(166, 165, 158),
-    rail_icon: rgb(255, 210, 0),
-    rail_hover: rgb(40, 40, 38),
-    band: rgb(255, 210, 0),
-    band_ink: rgb(17, 17, 17),
-    ink: rgb(242, 241, 236),
-    dim: rgb(166, 165, 158),
-    faint: rgb(140, 139, 132),
-    rule: rgb(52, 52, 47),
-    rule_strong: rgb(92, 92, 85),
-    danger: rgb(255, 122, 107),
+    ground: rgb(0x13, 0x13, 0x12),
+    panel: rgb(0x1C, 0x1C, 0x1B),
+    panel_hi: rgb(0x25, 0x25, 0x23),
+    sel_fill: rgb(0x2B, 0x2B, 0x29),
+    field: rgb(0x16, 0x16, 0x15),
+    menu: rgb(0x1C, 0x1C, 0x1B),
+    rail: rgb(0x18, 0x18, 0x17),
+    rail_ink: rgb(0xEE, 0xED, 0xE9),
+    rail_dim: rgb(0xA6, 0xA5, 0x9E),
+    rail_icon: rgb(0xA6, 0xA5, 0x9E),
+    rail_hover: rgb(0x25, 0x25, 0x23),
+    band: rgb(0x2B, 0x2B, 0x29),
+    band_ink: rgb(0xEE, 0xED, 0xE9),
+    ink: rgb(0xEE, 0xED, 0xE9),
+    dim: rgb(0xA6, 0xA5, 0x9E),
+    faint: rgb(0x8C, 0x8B, 0x85),
+    rule: rgb(0x2E, 0x2E, 0x2B),
+    rule_strong: rgb(0x46, 0x46, 0x42),
+    danger: rgb(0xFF, 0x61, 0x66),
 };
 
 pub const LIGHT: Pal = Pal {
-    ground: rgb(255, 255, 255),
-    panel: rgb(243, 243, 240),
-    panel_hi: rgb(232, 232, 228),
-    sel_fill: rgb(214, 214, 208),
-    field: rgb(255, 255, 255),
-    menu: rgb(255, 255, 255),
-    rail: rgb(255, 210, 0),
-    rail_ink: rgb(17, 17, 17),
-    rail_dim: rgb(61, 51, 0),
-    rail_icon: rgb(17, 17, 17),
-    rail_hover: rgb(240, 194, 0),
-    band: rgb(17, 17, 17),
-    band_ink: rgb(255, 210, 0),
-    ink: rgb(17, 17, 17),
-    dim: rgb(85, 85, 79),
-    faint: rgb(108, 108, 101),
-    rule: rgb(216, 216, 211),
-    rule_strong: rgb(150, 150, 143),
-    danger: rgb(190, 40, 28),
+    ground: rgb(0xFF, 0xFF, 0xFF),
+    panel: rgb(0xF7, 0xF7, 0xF7),
+    panel_hi: rgb(0xF0, 0xF0, 0xF0),
+    sel_fill: rgb(0xE5, 0xE5, 0xE5),
+    field: rgb(0xFF, 0xFF, 0xFF),
+    menu: rgb(0xFF, 0xFF, 0xFF),
+    rail: rgb(0xFA, 0xFA, 0xFA),
+    rail_ink: rgb(0x17, 0x17, 0x17),
+    rail_dim: rgb(0x66, 0x66, 0x66),
+    rail_icon: rgb(0x66, 0x66, 0x66),
+    rail_hover: rgb(0xF2, 0xF2, 0xF2),
+    band: rgb(0xEB, 0xEB, 0xEB),
+    band_ink: rgb(0x17, 0x17, 0x17),
+    ink: rgb(0x17, 0x17, 0x17),
+    dim: rgb(0x66, 0x66, 0x66),
+    faint: rgb(0x73, 0x73, 0x73),
+    rule: rgb(0xE5, 0xE5, 0xE5),
+    rule_strong: rgb(0xC9, 0xC9, 0xC9),
+    danger: rgb(0xC6, 0x2A, 0x2F),
 };
 
 /// The palette of the current appearance (blended while the appearance changes).
@@ -145,13 +146,19 @@ pub fn ui_bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("bold".into()))
 }
 
-/// Familjen Grotesk (SIL Open Font License, see assets/fonts), the interface typeface.
-const FACE_REGULAR: &[u8] = include_bytes!("../assets/fonts/FamiljenGrotesk-Regular.ttf");
-const FACE_MEDIUM: &[u8] = include_bytes!("../assets/fonts/FamiljenGrotesk-Medium.ttf");
-const FACE_BOLD: &[u8] = include_bytes!("../assets/fonts/FamiljenGrotesk-Bold.ttf");
+/// Geist (SIL Open Font License, see assets/fonts/Geist-OFL.txt), the interface typeface, as in
+/// DevTrack: Regular, Medium and SemiBold (the strongest weight; `ui_bold` uses it), and Geist
+/// Mono for code and font names.
+const FACE_REGULAR: &[u8] = include_bytes!("../assets/fonts/Geist-Regular.ttf");
+const FACE_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Geist-Medium.ttf");
+const FACE_BOLD: &[u8] = include_bytes!("../assets/fonts/Geist-SemiBold.ttf");
+const FACE_MONO: &[u8] = include_bytes!("../assets/fonts/GeistMono-Regular.ttf");
+/// Size of every interface text against the sizes written in the code (Geist sets wider than
+/// the earlier face).
+const TEXT_SCALE: f32 = 0.95;
 
 /// The interface is set in one family, in three weights. The system font stands behind it for
-/// the letters Familjen Grotesk does not have (font and tag names in other scripts).
+/// the letters Geist does not have (font and tag names in other scripts).
 pub fn install_fonts(ctx: &egui::Context) {
     let mut defs = FontDefinitions::default();
     let mut behind: Vec<String> = Vec::new();
@@ -163,8 +170,9 @@ pub fn install_fonts(ctx: &egui::Context) {
         }
     }
     behind.extend(defs.families[&FontFamily::Proportional].iter().cloned());
-    for (name, bytes) in [("ui-regular", FACE_REGULAR), ("ui-medium", FACE_MEDIUM), ("ui-bold", FACE_BOLD)] {
-        let fd = FontData::from_static(bytes);
+    for (name, bytes) in [("ui-regular", FACE_REGULAR), ("ui-medium", FACE_MEDIUM), ("ui-bold", FACE_BOLD), ("ui-mono", FACE_MONO)] {
+        let mut fd = FontData::from_static(bytes);
+        fd.tweak.scale = TEXT_SCALE;
         defs.font_data.insert(name.into(), fd.into());
     }
     let with = |first: &str| {
@@ -175,6 +183,9 @@ pub fn install_fonts(ctx: &egui::Context) {
     defs.families.insert(FontFamily::Proportional, with("ui-regular"));
     defs.families.insert(FontFamily::Name("medium".into()), with("ui-medium"));
     defs.families.insert(FontFamily::Name("bold".into()), with("ui-bold"));
+    let mut mono = vec!["ui-mono".to_string()];
+    mono.extend(defs.families[&FontFamily::Monospace].iter().cloned());
+    defs.families.insert(FontFamily::Monospace, mono);
     // Fonts for the letters of the Category menu (each kind of type), with the UI font behind them.
     let extra = [
         ("icon-serif", &["/System/Library/Fonts/NewYork.ttf", "/System/Library/Fonts/Supplemental/Times New Roman.ttf"][..]),
@@ -868,56 +879,3 @@ pub fn toggle(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
     r
 }
 
-// ----- eased motion -----
-
-/// A CSS-style cubic Bézier easing curve from (0, 0) to (1, 1) through (x1, y1) and (x2, y2).
-pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    let bez = |a: f32, b: f32, s: f32| 3.0 * a * s * (1.0 - s).powi(2) + 3.0 * b * s * s * (1.0 - s) + s * s * s;
-    let d_bez = |a: f32, b: f32, s: f32| 3.0 * a * (1.0 - s).powi(2) + 6.0 * (b - a) * s * (1.0 - s) + 3.0 * (1.0 - b) * s * s;
-    // Solve x(s) = t for s (Newton, with a bisection fallback), then return y(s).
-    let mut s = t;
-    for _ in 0..8 {
-        let dx = d_bez(x1, x2, s);
-        if dx.abs() < 1e-5 {
-            break;
-        }
-        s = (s - (bez(x1, x2, s) - t) / dx).clamp(0.0, 1.0);
-    }
-    if (bez(x1, x2, s) - t).abs() > 1e-3 {
-        let (mut lo, mut hi) = (0.0f32, 1.0f32);
-        for _ in 0..24 {
-            s = (lo + hi) / 2.0;
-            if bez(x1, x2, s) < t { lo = s } else { hi = s }
-        }
-    }
-    bez(y1, y2, s)
-}
-
-/// Glide: a fast start that settles softly (cubic-bezier(0.05, 0.7, 0.1, 1)), for things that
-/// travel to where the pointer just was.
-pub const GLIDE: (f32, f32, f32, f32) = (0.05, 0.7, 0.1, 1.0);
-pub const GLIDE_TIME: f32 = 0.16;
-
-/// Moves a value to `target` over `secs` along `curve`; a new target starts from wherever
-/// the value is now, so a quick second click never jumps.
-pub fn ease_to(ctx: &egui::Context, id: egui::Id, target: f32, secs: f32, curve: (f32, f32, f32, f32)) -> f32 {
-    let now = ctx.input(|i| i.time);
-    // (from, to, start time)
-    // Nothing stored yet: the value is already at its target, with nothing left to animate.
-    let Some((from, to, start)) = ctx.data(|d| d.get_temp::<(f32, f32, f64)>(id)) else {
-        ctx.data_mut(|d| d.insert_temp(id, (target, target, now - secs as f64)));
-        return target;
-    };
-    let p = if secs <= 0.0 { 1.0 } else { ((now - start) as f32 / secs).clamp(0.0, 1.0) };
-    let current = from + (to - from) * cubic_bezier(curve.0, curve.1, curve.2, curve.3, p);
-    if (target - to).abs() > 0.01 {
-        ctx.data_mut(|d| d.insert_temp(id, (current, target, now)));
-        ctx.request_repaint();
-        return current;
-    }
-    if p < 1.0 {
-        ctx.request_repaint();
-    }
-    current
-}
