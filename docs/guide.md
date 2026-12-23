@@ -64,6 +64,22 @@ designer, copyright, licence, kind, category, activation, starred, variable, lib
 A smart filter updates itself as your fonts change. *Smart Filters* in the sidebar also has the
 built-in lists: Activated, Auto Activated, Deactivated and Temporarily Activated fonts.
 
+## Library Health
+
+*Library Health* in the sidebar lists what needs a look; its number counts the problems.
+
+- **Duplicates**: the same font (same PostScript name) in more than one file. One copy stays:
+  the highest version, then OpenType over TrueType, then the copy that is on, then the one in a
+  Kernship library folder. Click another copy to keep it instead. **Clean Up** (one font) or
+  **Clean Up All Duplicates** asks first, then moves the extra copies in Kernship's library
+  folders to the Trash; copies elsewhere only leave Kernship and stay on disk, and copies
+  installed in macOS are never touched. Stars, tags and sets move to the copy kept, and if a
+  removed copy was on, the kept one is switched on.
+- **Conflicts**: two copies of the same font on at once, so each app picks either one. **Turn
+  Off Extra Copies** leaves on the best one.
+- **Missing Files**: library fonts whose file is gone. **Remove from Kernship** forgets them and
+  deletes nothing.
+
 ## Search
 
 The search field (⌘F) matches names. When it has focus a panel opens under it with filters

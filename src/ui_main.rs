@@ -313,6 +313,8 @@ pub fn draw(app: &mut KernshipApp, ctx: &egui::Context, now: f64) {
             let content = Rect::from_min_max(pos2(main_left, content_top), pos2(main_right, full.bottom()));
             if app.is_icon_nav() {
                 crate::ui_icons::draw(app, ui, content, now);
+            } else if app.nav == Nav::Health {
+                crate::ui_health::draw(app, ui, content, now);
             } else {
                 content_ui(app, ui, content, now);
                 preview_bar(app, ui, content, now);
@@ -546,7 +548,14 @@ fn sign_band(app: &KernshipApp, ui: &Ui, rect: Rect) {
     let icons = app.is_icon_nav();
     let plural = |n: usize, one: &str, many: &str| format!("{} {}", thousands(n), if n == 1 { one } else { many });
     let mut facts: Vec<String> = Vec::new();
-    if icons {
+    if app.nav == Nav::Health {
+        let h = app.health();
+        for (k, one, many) in [(h.duplicates.len(), "duplicate", "duplicates"), (h.conflicts.len(), "conflict", "conflicts"), (h.missing.len(), "missing file", "missing files")] {
+            if k > 0 {
+                facts.push(plural(k, one, many));
+            }
+        }
+    } else if icons {
         facts.push(plural(app.nav_count(&app.nav), "icon", "icons"));
     } else {
         let styles: usize = app.groups.iter().map(|g| g.faces.len()).sum();

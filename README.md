@@ -12,6 +12,9 @@ turns any font into web fonts with a ready `@font-face` stylesheet.
 
 - **Libraries, sets and tags.** Keep fonts in libraries (folders Kernship manages), group them
   in nested sets, label them with tags, and star the ones you come back to.
+- **Library Health.** Finds the same font in more than one file, two copies switched on at once,
+  and fonts whose file is gone; extra copies go to the Trash with their stars, tags and sets
+  moved to the copy you keep.
 - **Smart filters.** Lists that fill themselves from rules: name, family, style, manufacturer,
   designer, licence, kind, category, activation, stars, variable fonts, libraries and tags.
 - **Activation.** Click a font's status dot to switch it on for every app, or switch it on

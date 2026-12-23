@@ -18,6 +18,7 @@ pub enum Icon {
     Tag,
     Star,
     Clock,
+    Health,
 }
 
 /// A pictogram about 13 pt across, drawn in `col`; `bg` is what it sits on (for the shapes
@@ -81,6 +82,12 @@ pub fn draw_icon(p: &egui::Painter, c: Pos2, icon: Icon, col: Color32, bg: Color
             p.circle_stroke(c, 5.6, s);
             p.line_segment([c, c + vec2(0.0, -3.4)], s);
             p.line_segment([c, c + vec2(2.6, 1.4)], s);
+        }
+        Icon::Health => {
+            // a pulse line across a rounded frame
+            p.rect_stroke(Rect::from_center_size(c, vec2(11.5, 11.5)), 2.5, s, mid);
+            let pts = [c + vec2(-5.75, 0.6), c + vec2(-2.4, 0.6), c + vec2(-1.0, -3.0), c + vec2(1.2, 3.4), c + vec2(2.6, 0.6), c + vec2(5.75, 0.6)];
+            p.add(egui::Shape::line(pts.to_vec(), s));
         }
     }
 }
@@ -492,6 +499,13 @@ pub fn draw(app: &mut KernshipApp, ui: &mut Ui, panel: Rect, now: f64) {
                 });
             }
         }
+    }
+
+    // Library Health: the number is how many things need a look (nothing shown when none).
+    let issues = app.health().issues();
+    let badge = (issues > 0).then(|| crate::ui_main::thousands(issues));
+    if row(ui, panel, &mut y, 0, Icon::Health, "Library Health", badge, sel == Nav::Health, None, "health").clicked {
+        go = Some(Nav::Health);
     }
 
     header(ui, panel, &mut y, "Libraries");

@@ -35,6 +35,9 @@ pub enum Dialog {
     /// Asks before removing a library, set, tag or smart filter from the sidebar.
     ConfirmRemove { what: RemoveWhat, name: String },
     Welcome,
+    /// Library Health: move the extra copies to the Trash. Each entry is (copy kept, copies
+    /// removed); `trash` files go to the Trash ( `bytes` in all), the rest only leave Kernship.
+    CleanUpDuplicates { plan: Vec<(String, Vec<String>)>, trash: usize, bytes: u64 },
     /// A new version is downloaded and waits: restart now, or let it install on quit.
     UpdateReady { version: String },
 }
@@ -182,6 +185,10 @@ pub struct KernshipApp {
     pub recording_shortcut: bool,
     pub app_icons: HashMap<String, Option<egui::TextureHandle>>,
     pub counts: std::cell::RefCell<HashMap<String, usize>>,
+    /// Library Health, read again after every change to the fonts (see health.rs).
+    pub health_cache: std::cell::RefCell<Option<std::rc::Rc<crate::health::Report>>>,
+    /// The copy the person chose to keep, by PostScript name (lower case) → font id.
+    pub health_keep: HashMap<String, String>,
     pub menu_checks: Option<(store::ViewMode, bool, bool, bool)>,
     pub status_item_on: Option<bool>,
     /// The check for a newer Kernship (Settings › General › Updates).
@@ -209,7 +216,8 @@ impl KernshipApp {
     pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>) -> Self {
         crate::theme::install_fonts(&cc.egui_ctx);
         // A screenshot run must not touch the person's saved state or their activated fonts.
-        let st = if screenshot.is_some() {
+        // (KERNSHIP_SHOT_STATE=1 draws a prepared state, for pictures of a test home)
+        let st = if screenshot.is_some() && std::env::var("KERNSHIP_SHOT_STATE").is_err() {
             State::default()
         } else {
             State::load()
@@ -256,6 +264,8 @@ impl KernshipApp {
             recording_shortcut: false,
             app_icons: HashMap::new(),
             counts: std::cell::RefCell::new(HashMap::new()),
+            health_cache: std::cell::RefCell::new(None),
+            health_keep: HashMap::new(),
             menu_checks: None,
             status_item_on: None,
             update: Default::default(),
@@ -306,6 +316,7 @@ impl KernshipApp {
                     app.expanded.insert("icons".into());
                 }
                 Ok("settings") => app.dialog = Dialog::Preferences { tab: PrefTab::AutoActivation },
+                Ok("health") => app.nav = Nav::Health,
                 Ok("settings-general") => app.dialog = Dialog::Preferences { tab: PrefTab::General },
                 // As if a check had found a newer version (the sidebar row and Settings).
                 Ok("update") | Ok("update-settings") => {
@@ -653,6 +664,7 @@ impl KernshipApp {
         }
         self.by_id = self.all.iter().enumerate().map(|(i, f)| (f.id.clone(), i)).collect();
         self.counts.borrow_mut().clear();
+        self.health_cache.borrow_mut().take();
         self.regroup();
         self.dirty = false;
     }
@@ -725,7 +737,7 @@ impl KernshipApp {
                     }
             }
             Nav::GoogleFonts => f.source == Source::Google,
-            Nav::IconFonts | Nav::IconFamily(_) => false,
+            Nav::IconFonts | Nav::IconFamily(_) | Nav::Health => false,
             Nav::BuiltinSmart(k) => {
                 // Activated / Auto Activated / Deactivated / Temporarily Activated (Google excluded
                 // from the bulk lists only when not downloaded).
@@ -1611,6 +1623,7 @@ impl KernshipApp {
                 .map(|c| c.name.clone())
                 .unwrap_or_default(),
             Nav::Tag(id) => self.st.tags.iter().find(|t| &t.id == id).map(|t| t.name.clone()).unwrap_or_default(),
+            Nav::Health => "Library Health".into(),
         }
     }
 

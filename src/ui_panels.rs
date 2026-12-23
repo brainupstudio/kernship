@@ -460,6 +460,35 @@ pub fn dialogs(app: &mut KernshipApp, ctx: &egui::Context, now: f64) {
                 }
             });
         }),
+        Dialog::CleanUpDuplicates { plan, trash, bytes } => modal(ctx, "Clean Up Duplicates", 400.0, |ui| {
+            let copies: usize = plan.iter().map(|(_, r)| r.len()).sum();
+            let mb = *bytes as f64 / 1_048_576.0;
+            let mut text = format!(
+                "Remove {copies} extra {} of {} {}? Stars, tags and sets move to the copy you keep, and a copy that is on hands that over.",
+                if copies == 1 { "copy" } else { "copies" },
+                plan.len(),
+                if plan.len() == 1 { "font" } else { "fonts" }
+            );
+            if *trash > 0 {
+                text.push_str(&format!(" {trash} {} in Kernship's libraries ({mb:.1} MB) go to the Trash, where you can still get them back.", if *trash == 1 { "file" } else { "files" }));
+            }
+            if copies > *trash {
+                text.push_str(&format!(" {} outside Kernship's library folders only {} Kernship and stay on disk.", copies - *trash, if copies - *trash == 1 { "leaves" } else { "leave" }));
+            }
+            ui.add(egui::Label::new(text).wrap());
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.add_space((ui.available_width() - 200.0).max(0.0));
+                if button(ui, "Cancel", Btn::Plain) {
+                    close = true;
+                }
+                if button(ui, "Clean Up", Btn::Primary) {
+                    let plan = plan.clone();
+                    app.clean_duplicates(&plan, now);
+                    close = true;
+                }
+            });
+        }),
         Dialog::UpdateReady { version } => modal(ctx, "Update Ready", 380.0, |ui| {
             ui.add(egui::Label::new(format!("Kernship {version} is downloaded. Restart now to install it, or keep working: it installs the next time you quit Kernship. Your fonts and libraries stay where they are.")).wrap());
             ui.add_space(6.0);

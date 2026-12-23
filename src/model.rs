@@ -347,6 +347,8 @@ pub enum Nav {
     Library(String),
     Collection(String, String),
     Tag(String),
+    /// Library Health: duplicates, conflicts and missing files.
+    Health,
 }
 
 pub const BUILTIN_SMART: [&str; 4] = ["Activated Fonts", "Auto Activated", "Deactivated Fonts", "Temporarily Activated"];
